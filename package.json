@@ -8,7 +8,9 @@
   },
   "scripts": {
     "test": "node --test",
-    "test:analyzer": "node --test tests/analyzer.test.js"
+    "test:analyzer": "node --test tests/analyzer.test.js",
+    "test:sandbox": "node --test tests/sandbox.test.js",
+    "docker:build": "docker build -t code-sandbox-runner:latest -f docker/Dockerfile docker"
   },
   "keywords": [
     "static-analysis",
