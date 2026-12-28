@@ -559,6 +559,22 @@ export function scanSecurity(ast) {
       }
     },
 
+    // Babel 8 / modern @babel/parser emits ImportExpression for dynamic import(...)
+    ImportExpression(path) {
+      const spec = evaluateConstantString(path.node.source);
+      if (spec !== null) {
+        checkModuleSpecifier(spec, path.node, 'dynamic import()');
+      } else {
+        report({
+          ruleId: 'DYNAMIC_IMPORT',
+          severity: SEVERITY.HIGH,
+          subtype: 'module-access',
+          message: 'Dynamic import() with a non-literal expression is blocked.',
+          node: path.node,
+        });
+      }
+    },
+
     CallExpression: checkCallOrOptionalCall,
     OptionalCallExpression: checkCallOrOptionalCall,
 
