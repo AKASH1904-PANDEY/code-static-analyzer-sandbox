@@ -64,7 +64,10 @@ function detectLanguageLabel(source, requested) {
     /\b(interface|type|enum|implements|readonly|namespace)\s+[A-Za-z_$]/.test(source) ||
     /:\s*(string|number|boolean|any|unknown|never|void|Record|Array|Promise)\b/.test(source) ||
     /\bas\s+(const|[A-Z][A-Za-z0-9_<>]*)/.test(source);
-  const hasJsxSyntax = /<[A-Za-z][A-Za-z0-9.]*(\s+[^>]*)?>/.test(source) || /<>[\s\S]*<\/>/.test(source);
+  const hasJsxSyntax =
+    /<\/[A-Za-z][A-Za-z0-9.]*\s*>/.test(source) ||
+    /<[A-Za-z][A-Za-z0-9.]*(?:\s+[^<>]*)?\/>/.test(source) ||
+    /<>[\s\S]*<\/>/.test(source);
 
   if (hasTsSyntax && hasJsxSyntax) return 'tsx';
   if (hasTsSyntax) return 'typescript';
