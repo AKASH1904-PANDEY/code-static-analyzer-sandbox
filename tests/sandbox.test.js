@@ -21,27 +21,20 @@ function createMockChild() {
   const stdin = new PassThrough();
   const stdout = new PassThrough();
   const stderr = new PassThrough();
-  let killed = false;
-  let capturedStdin = '';
-
-  stdin.on('data', (chunk) => {
-    capturedStdin += chunk.toString('utf8');
-  });
-
   const child = Object.assign(emitter, {
     stdin,
     stdout,
     stderr,
-    get killed() {
-      return killed;
-    },
-    get capturedStdin() {
-      return capturedStdin;
-    },
+    killed: false,
+    capturedStdin: '',
     kill() {
-      killed = true;
+      child.killed = true;
       return true;
     },
+  });
+
+  stdin.on('data', (chunk) => {
+    child.capturedStdin += chunk.toString('utf8');
   });
 
   return child;
@@ -211,7 +204,12 @@ describe('Sandbox Executor — Unit Tests (Mocked Docker CLI)', () => {
 
     const result = await executeInSandbox('while(true) console.log("x".repeat(1000));', {
       maxOutputBytes: 100,
-      spawnFn: () => child,
+      spawnFn: () => {
+        queueMicrotask(() => {
+          child.stdout.write('x'.repeat(1000));
+        });
+        return child;
+      },
       forceRemoveFn: async () => {
         removed = true;
         queueMicrotask(() => child.emit('close', 137, null));
