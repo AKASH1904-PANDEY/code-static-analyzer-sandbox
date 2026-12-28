@@ -1,0 +1,22 @@
+{
+  "name": "code-static-analyzer-sandbox",
+  "version": "0.1.0",
+  "description": "Real-Time Codebase Static Analyzer & Docker Execution Sandbox",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test",
+    "test:analyzer": "node --test tests/analyzer.test.js"
+  },
+  "keywords": [
+    "static-analysis",
+    "ast",
+    "babel",
+    "sandbox",
+    "docker",
+    "security"
+  ],
+  "license": "MIT"
+}
