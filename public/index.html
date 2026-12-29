@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Code Static Analyzer &amp; Execution Sandbox</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a href="#code-editor" class="skip-link visually-hidden">Skip to code editor</a>
+
+  <header class="app-header">
+    <div class="brand">
+      <svg class="brand-icon" aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        <path d="m9 12 2 2 4-4"/>
+      </svg>
+      <div>
+        <h1>Code Static Analyzer &amp; Sandbox</h1>
+        <p class="subtitle">Babel AST inspection &middot; Ephemeral Docker isolation &middot; Real-time SSE</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" id="health-pill" class="health-pill" aria-describedby="health-tooltip">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="health-label">Checking sandbox&hellip;</span>
+      </button>
+      <span id="health-tooltip" class="visually-hidden">Click to refresh Docker daemon and sandbox image health status.</span>
+
+      <button type="button" id="theme-toggle" class="icon-btn" aria-pressed="false" aria-label="Toggle color theme">
+        <span id="theme-label">Theme</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div id="status-banner" class="sr-live" aria-live="polite" role="status"></div>
+
+    <section class="toolbar" aria-label="Execution controls">
+      <div class="control-group">
+        <label for="preset-select">Preset</label>
+        <select id="preset-select">
+          <option value="safe-js">Safe JavaScript</option>
+          <option value="typescript">TypeScript Generics</option>
+          <option value="complexity-dead">Complexity &amp; Dead Code</option>
+          <option value="blocked-security">Blocked: eval &amp; child_process</option>
+          <option value="infinite-loop">Infinite Loop (Timeout Test)</option>
+          <option value="oom-stress">Memory Allocation (OOM Test)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="language-select">Language</label>
+        <select id="language-select">
+          <option value="auto">Auto-detect</option>
+          <option value="javascript">JavaScript</option>
+          <option value="typescript">TypeScript</option>
+          <option value="jsx">JSX</option>
+          <option value="tsx">TSX</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="timeout-select">Timeout</label>
+        <select id="timeout-select">
+          <option value="1000">1s</option>
+          <option value="3000">3s</option>
+          <option value="5000" selected>5s</option>
+          <option value="10000">10s</option>
+        </select>
+      </div>
+
+      <div class="action-group">
+        <button type="button" id="analyze-btn" class="btn btn-secondary">Analyze AST</button>
+        <button type="button" id="execute-btn" class="btn btn-primary">Run in Sandbox</button>
+        <button type="button" id="stop-btn" class="btn btn-danger" hidden>Stop</button>
+      </div>
+    </section>
+
+    <div class="panes">
+      <section class="panel editor-panel">
+        <div class="panel-header">
+          <h2>Source Editor</h2>
+          <div class="panel-meta">
+            <span id="detected-lang" class="badge badge-neutral">auto</span>
+            <span id="byte-counter" class="mono muted">0 B / 100 KB</span>
+          </div>
+        </div>
+
+        <label for="code-editor" class="visually-hidden">JavaScript or TypeScript source code</label>
+        <p id="editor-hint" class="editor-hint">
+          Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to analyze &amp; run. Tab inserts two spaces; press <kbd>Esc</kbd> then <kbd>Tab</kbd> to leave editor.
+        </p>
+
+        <div class="editor-shell">
+          <pre id="line-numbers" class="line-numbers" aria-hidden="true">1</pre>
+          <textarea
+            id="code-editor"
+            class="code-editor"
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+            autocorrect="off"
+            aria-describedby="editor-hint"
+          ></textarea>
+        </div>
+      </section>
+
+      <div class="right-column">
+        <section class="panel analysis-panel">
+          <div class="panel-header">
+            <h2>AST Analysis &amp; Complexity</h2>
+            <span id="verdict-badge" class="badge badge-neutral">Idle</span>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <span class="metric-label">Complexity</span>
+              <span id="metric-complexity" class="metric-value">&mdash;</span>
+              <span id="metric-rating" class="metric-sub">not analyzed</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Max Fn</span>
+              <span id="metric-max-fn" class="metric-value">&mdash;</span>
+              <span id="metric-loc" class="metric-sub">0 SLOC</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Blocking</span>
+              <span id="metric-blocking" class="metric-value">&mdash;</span>
+              <span class="metric-sub">security gate</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Warnings</span>
+              <span id="metric-warnings" class="metric-value">&mdash;</span>
+              <span id="metric-dead" class="metric-sub">0 dead code</span>
+            </div>
+          </div>
+
+          <div class="subsection">
+            <h3>Findings</h3>
+            <ul id="findings-list" class="findings-list">
+              <li class="empty-state">Run &ldquo;Analyze AST&rdquo; or &ldquo;Run in Sandbox&rdquo; to inspect security rules, unreachable code, and complexity warnings.</li>
+            </ul>
+          </div>
+
+          <div id="functions-section" class="subsection" hidden>
+            <h3>Function Complexity</h3>
+            <div class="table-wrap">
+              <table class="complexity-table">
+                <caption class="visually-hidden">Per-function McCabe cyclomatic complexity</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Function</th>
+                    <th scope="col">Kind</th>
+                    <th scope="col">Line</th>
+                    <th scope="col">Score</th>
+                    <th scope="col">Rating</th>
+                  </tr>
+                </thead>
+                <tbody id="functions-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel console-panel">
+          <div class="panel-header">
+            <h2>Live Execution Console</h2>
+            <div class="console-actions">
+              <span id="exec-status-badge" class="badge badge-neutral">Idle</span>
+              <button type="button" id="copy-output-btn" class="btn-ghost">Copy</button>
+              <button type="button" id="clear-console-btn" class="btn-ghost">Clear</button>
+            </div>
+          </div>
+
+          <div id="exec-meta" class="exec-meta mono">
+            <span>Container: <strong id="meta-container">&mdash;</strong></span>
+            <span>Exit: <strong id="meta-exit">&mdash;</strong></span>
+            <span>Duration: <strong id="meta-duration">&mdash;</strong></span>
+            <span>Limits: <strong id="meta-limits">0.5 CPU &middot; 128m &middot; --network none &middot; --read-only</strong></span>
+          </div>
+
+          <pre id="console-output" class="console-output"><span class="console-placeholder">Sandbox stdout/stderr will stream here in real time via Server-Sent Events.</span></pre>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <span>Zero host execution &middot; Strict AST gate &middot; Ephemeral read-only Docker containers</span>
+    <span id="analysis-timing" class="mono muted"></span>
+  </footer>
+</body>
+</html>
